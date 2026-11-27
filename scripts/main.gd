@@ -425,10 +425,10 @@ func _input(event: InputEvent) -> void:
 		elif event.index == look_touch:
 			look_touch = -1
 	elif event is InputEventScreenDrag and event.index == look_touch:
-		var delta := event.position - last_touch
+		var drag_delta: Vector2 = event.position - last_touch
 		last_touch = event.position
-		camera.rotate_y(-delta.x * 0.003)
-		camera.rotation.x = clampf(camera.rotation.x - delta.y * 0.003, deg_to_rad(-65), deg_to_rad(65))
+		camera.rotate_y(-drag_delta.x * 0.003)
+		camera.rotation.x = clampf(camera.rotation.x - drag_delta.y * 0.003, deg_to_rad(-65), deg_to_rad(65))
 	elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
 		camera.rotate_y(-event.relative.x * 0.003)
 		camera.rotation.x = clampf(camera.rotation.x - event.relative.y * 0.003, deg_to_rad(-65), deg_to_rad(65))
