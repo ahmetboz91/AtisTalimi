@@ -499,7 +499,7 @@ func _build_ui() -> void:
 	hud.add_child(sprint_button)
 	var crouch_button := _button("EGIL", Vector2(760, 545), Vector2(105, 52))
 	crouch_button.toggle_mode = true
-	crouch_button.toggled.connect(func(v: bool): crouching = v; if camera: camera.position.y = 1.65 if not v else 1.0)
+	crouch_button.toggled.connect(_set_crouch)
 	hud.add_child(crouch_button)
 	var pause := _button("DURDUR", Vector2(28, 650), Vector2(120, 48))
 	pause.pressed.connect(_pause_to_menu)
@@ -626,6 +626,11 @@ func _add_hold_button(parent: Control, text_value: String, pos: Vector2, size: V
 	b.button_down.connect(func(): _set_move(direction, true))
 	b.button_up.connect(func(): _set_move(direction, false))
 	parent.add_child(b)
+
+func _set_crouch(value: bool) -> void:
+	crouching = value
+	if camera:
+		camera.position.y = 1.0 if value else 1.65
 
 func _set_move(direction: String, value: bool) -> void:
 	match direction:
