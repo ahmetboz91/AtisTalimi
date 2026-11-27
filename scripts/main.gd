@@ -64,9 +64,11 @@ var move_right := false
 var move_speed := 4.2
 
 func _ready() -> void:
-	_build_world()
+	# Android cihazlarda acilis sirasinda siyah ekranda kalmayi onlemek icin
+	# once arayuzu kur, sonra 3D sahneyi ve ses sistemini baslat.
 	_build_ui()
 	_build_audio()
+	_build_world()
 	_select_weapon(0)
 	_show_splash()
 	set_process(true)
@@ -110,7 +112,7 @@ func _process(delta: float) -> void:
 func _build_world() -> void:
 	world_environment = WorldEnvironment.new()
 	var env := Environment.new()
-	env.background_mode = Environment.BG_SKY
+	env.background_mode = Environment.BG_COLOR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.42, 0.48, 0.52)
 	env.ambient_light_energy = 0.65
@@ -196,7 +198,7 @@ func _apply_environment(index: int) -> void:
 		child.queue_free()
 	var env := world_environment.environment
 	if environment_index == 0:
-		env.background_mode = Environment.BG_SKY
+		env.background_mode = Environment.BG_COLOR
 		env.background_color = Color(0.035, 0.055, 0.065)
 		env.ambient_light_color = Color(0.42, 0.48, 0.52)
 		env.ambient_light_energy = 0.55
@@ -205,7 +207,7 @@ func _apply_environment(index: int) -> void:
 		_add_scenery_box(Vector3(0, 3.0, -23.5), Vector3(48, 6, 0.35), Color(0.09, 0.12, 0.14))
 		_add_scenery_box(Vector3(-23.5, 3.0, 0), Vector3(0.35, 6, 48), Color(0.09, 0.12, 0.14))
 	elif environment_index == 1:
-		env.background_mode = Environment.BG_SKY
+		env.background_mode = Environment.BG_COLOR
 		env.background_color = Color(0.35, 0.55, 0.7)
 		env.ambient_light_color = Color(0.72, 0.78, 0.82)
 		env.ambient_light_energy = 0.9
@@ -215,7 +217,7 @@ func _apply_environment(index: int) -> void:
 			_add_scenery_box(Vector3(side * 22.0, 1.5, -10.0), Vector3(5.0, 3.0, 32.0), Color(0.38, 0.34, 0.25))
 			_add_scenery_box(Vector3(side * 16.0, 0.8, -20.0), Vector3(4.0, 1.6, 5.0), Color(0.27, 0.3, 0.25))
 	elif environment_index == 2:
-		env.background_mode = Environment.BG_SKY
+		env.background_mode = Environment.BG_COLOR
 		env.background_color = Color(0.12, 0.24, 0.18)
 		env.ambient_light_color = Color(0.38, 0.52, 0.39)
 		env.ambient_light_energy = 0.8
@@ -548,6 +550,7 @@ func _show_splash() -> void:
 	splash_panel.visible = true
 	menu_panel.visible = false
 	hud.visible = false
+	splash_panel.move_to_front()
 	_play_prototype_shot()
 	splash_timer.start(3.0)
 
