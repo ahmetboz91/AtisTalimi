@@ -471,7 +471,7 @@ func _build_ui() -> void:
 	joystick.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_KEEP_SIZE)
 	joystick.position = Vector2(34, -205)
 	joystick.size = Vector2(190, 190)
-	joystick.vector_changed.connect(func(v: Vector2): joystick_vector = v)
+	joystick.connect("vector_changed", func(v: Vector2): joystick_vector = v)
 	hud.add_child(joystick)
 	fire_button = _button("ATES", Vector2(1080, 545), Vector2(155, 115))
 	fire_button.add_theme_font_size_override("font_size", 27)
