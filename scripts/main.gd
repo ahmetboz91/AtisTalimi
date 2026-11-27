@@ -452,6 +452,7 @@ func _build_ui() -> void:
 
 	hud = Control.new()
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_layer.add_child(hud)
 	var top := ColorRect.new()
 	top.size = Vector2(1280, 66)
