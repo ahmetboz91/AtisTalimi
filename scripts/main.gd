@@ -19,6 +19,12 @@ const WEAPONS := [
 
 var camera: Camera3D
 var target_root: Node3D
+var world_environment: WorldEnvironment
+var floor_material: StandardMaterial3D
+var sun_light: DirectionalLight3D
+var environment_select: OptionButton
+var scenery_root: Node3D
+var environment_index := 0
 var weapon_index := 0
 var ammo := 30
 var reserve := 9999
@@ -102,30 +108,30 @@ func _process(delta: float) -> void:
 			camera.fov = lerpf(camera.fov, 52.0 if aiming else 75.0, delta * 8.0)
 
 func _build_world() -> void:
-	var world_env := WorldEnvironment.new()
+	world_environment = WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.42, 0.48, 0.52)
 	env.ambient_light_energy = 0.65
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	world_env.environment = env
-	add_child(world_env)
+	world_environment.environment = env
+	add_child(world_environment)
 
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48, -25, 0)
-	sun.light_energy = 1.15
-	add_child(sun)
+	sun_light = DirectionalLight3D.new()
+	sun_light.rotation_degrees = Vector3(-48, -25, 0)
+	sun_light.light_energy = 1.15
+	add_child(sun_light)
 
 	var floor_body := StaticBody3D.new()
 	var floor_mesh := MeshInstance3D.new()
 	var floor := PlaneMesh.new()
 	floor.size = Vector2(50, 70)
 	floor_mesh.mesh = floor
-	var floor_mat := StandardMaterial3D.new()
-	floor_mat.albedo_color = Color(0.19, 0.22, 0.21)
-	floor_mat.roughness = 0.95
-	floor_mesh.material_override = floor_mat
+	floor_material = StandardMaterial3D.new()
+	floor_material.albedo_color = Color(0.19, 0.22, 0.21)
+	floor_material.roughness = 0.95
+	floor_mesh.material_override = floor_material
 	floor_body.add_child(floor_mesh)
 	var floor_shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -176,7 +182,71 @@ func _build_world() -> void:
 	for i in range(5):
 		_add_target(Vector3(-8.0 + i * 4.0, 1.5, -15.0 - (i % 2) * 2.0))
 
+	scenery_root = Node3D.new()
+	scenery_root.name = "EnvironmentScenery"
+	add_child(scenery_root)
 	_build_weapon_view()
+	_apply_environment(0)
+
+func _apply_environment(index: int) -> void:
+	environment_index = clampi(index, 0, 2)
+	if not world_environment or not floor_material or not sun_light:
+		return
+	for child in scenery_root.get_children():
+		child.queue_free()
+	var env := world_environment.environment
+	if environment_index == 0:
+		env.background_mode = Environment.BG_SKY
+		env.background_color = Color(0.035, 0.055, 0.065)
+		env.ambient_light_color = Color(0.42, 0.48, 0.52)
+		env.ambient_light_energy = 0.55
+		floor_material.albedo_color = Color(0.15, 0.18, 0.19)
+		sun_light.light_energy = 0.35
+		_add_scenery_box(Vector3(0, 3.0, -23.5), Vector3(48, 6, 0.35), Color(0.09, 0.12, 0.14))
+		_add_scenery_box(Vector3(-23.5, 3.0, 0), Vector3(0.35, 6, 48), Color(0.09, 0.12, 0.14))
+	elif environment_index == 1:
+		env.background_mode = Environment.BG_SKY
+		env.background_color = Color(0.35, 0.55, 0.7)
+		env.ambient_light_color = Color(0.72, 0.78, 0.82)
+		env.ambient_light_energy = 0.9
+		floor_material.albedo_color = Color(0.34, 0.31, 0.23)
+		sun_light.light_energy = 1.35
+		for side in [-1.0, 1.0]:
+			_add_scenery_box(Vector3(side * 22.0, 1.5, -10.0), Vector3(5.0, 3.0, 32.0), Color(0.38, 0.34, 0.25))
+			_add_scenery_box(Vector3(side * 16.0, 0.8, -20.0), Vector3(4.0, 1.6, 5.0), Color(0.27, 0.3, 0.25))
+	elif environment_index == 2:
+		env.background_mode = Environment.BG_SKY
+		env.background_color = Color(0.12, 0.24, 0.18)
+		env.ambient_light_color = Color(0.38, 0.52, 0.39)
+		env.ambient_light_energy = 0.8
+		floor_material.albedo_color = Color(0.13, 0.2, 0.12)
+		sun_light.light_energy = 0.75
+		for i in range(18):
+			var side := -1.0 if i % 2 == 0 else 1.0
+			var z := -22.0 + float(i / 2) * 5.0
+			var trunk := _make_scenery_mesh(CylinderMesh.new(), Vector3(side * (13.0 + float(i % 3) * 2.0), 1.8, z), Vector3(0.35, 3.6, 0.35), Color(0.22, 0.14, 0.08))
+			var crown := _make_scenery_mesh(ConeMesh.new(), Vector3(side * (13.0 + float(i % 3) * 2.0), 4.1, z), Vector3(2.4, 4.0, 2.4), Color(0.08, 0.25, 0.12))
+			scenery_root.add_child(trunk)
+			scenery_root.add_child(crown)
+	if environment_select and environment_select.selected != environment_index:
+		environment_select.select(environment_index)
+
+func _add_scenery_box(pos: Vector3, size: Vector3, color: Color) -> void:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	_make_scenery_mesh(mesh, pos, Vector3.ONE, color)
+
+func _make_scenery_mesh(mesh: Mesh, pos: Vector3, scale_value: Vector3, color: Color) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.position = pos
+	node.scale = scale_value
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.94
+	node.material_override = mat
+	scenery_root.add_child(node)
+	return node
 
 func _add_wall(pos: Vector3, size: Vector3) -> void:
 	var wall := MeshInstance3D.new()
@@ -340,12 +410,24 @@ func _build_ui() -> void:
 		weapon_select.add_item(w.name)
 	weapon_select.item_selected.connect(_select_weapon)
 	menu_panel.add_child(weapon_select)
+	var environment_title := _label("ATIS ORTAMI", 18, Color(0.0, 0.82, 0.86))
+	environment_title.position = Vector2(60, 265)
+	environment_title.size = Vector2(260, 32)
+	menu_panel.add_child(environment_title)
+	environment_select = OptionButton.new()
+	environment_select.position = Vector2(60, 300)
+	environment_select.size = Vector2(420, 52)
+	environment_select.add_item("KAPALI POLIGON")
+	environment_select.add_item("ACIK ARAZI")
+	environment_select.add_item("ORMAN EGITIM ALANI")
+	environment_select.item_selected.connect(_apply_environment)
+	menu_panel.add_child(environment_select)
 
-	var start := _button("POLIGONA GIR", Vector2(60, 275), Vector2(300, 65))
+	var start := _button("POLIGONA GIR", Vector2(60, 380), Vector2(300, 65))
 	start.pressed.connect(_start_range)
 	menu_panel.add_child(start)
 	var hint := _label("Mobil: Ekrana dokunarak cevreye bak. ATES butonuyla atis yap.\nSarjor bosalinca otomatik doldurulur.", 17, Color(0.68, 0.75, 0.76))
-	hint.position = Vector2(60, 370)
+	hint.position = Vector2(60, 465)
 	hint.size = Vector2(650, 80)
 	menu_panel.add_child(hint)
 	var menu_footer := _label("© Ahmet BOZ tarafından YZ ile yaratıldı.", 14, Color(0.0, 0.55, 0.59))
