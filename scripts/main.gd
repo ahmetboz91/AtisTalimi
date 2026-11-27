@@ -45,7 +45,11 @@ var fire_button: Button
 var reload_button: Button
 var audio_player: AudioStreamPlayer
 var weapon_mesh: MeshInstance3D
+var weapon_root: Node3D
 var muzzle_flash: OmniLight3D
+var trigger_held := false
+var aiming := false
+var ads_button: Button
 var recoil := 0.0
 
 func _ready() -> void:
@@ -64,8 +68,20 @@ func _process(delta: float) -> void:
 			camera.position.y = 1.65 - recoil * 0.035
 	if fire_timer > 0.0:
 		fire_timer -= delta
+	elif trigger_held and in_range and not is_reloading:
+		_fire()
 	if muzzle_flash and muzzle_flash.visible:
 		muzzle_flash.visible = false
+	if weapon_root:
+		var target_pos := Vector3(0.34, -0.28, -0.72)
+		var target_scale := 1.0
+		if aiming:
+			target_pos = Vector3(0.0, -0.19, -0.52)
+			target_scale = 0.88
+		weapon_root.position = weapon_root.position.lerp(target_pos + Vector3(0, -recoil * 0.035, recoil * 0.06), delta * 12.0)
+		weapon_root.scale = weapon_root.scale.lerp(Vector3.ONE * target_scale, delta * 10.0)
+		if camera:
+			camera.fov = lerpf(camera.fov, 52.0 if aiming else 75.0, delta * 8.0)
 
 func _build_world() -> void:
 	var world_env := WorldEnvironment.new()
@@ -138,36 +154,101 @@ func _add_target(pos: Vector3) -> void:
 	target_root.add_child(target)
 
 func _build_weapon_view() -> void:
-	weapon_mesh = MeshInstance3D.new()
+	weapon_root = Node3D.new()
+	weapon_root.position = Vector3(0.34, -0.28, -0.72)
+	camera.add_child(weapon_root)
+	_rebuild_weapon_model()
+
+func _make_weapon_part(parent: Node3D, size: Vector3, pos: Vector3, color: Color, metallic: float = 0.65) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.22, 0.18, 0.85)
-	weapon_mesh.mesh = mesh
-	weapon_mesh.position = Vector3(0.34, -0.28, -0.72)
+	mesh.size = size
+	part.mesh = mesh
+	part.position = pos
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.055, 0.065, 0.065)
-	mat.metallic = 0.72
-	mat.roughness = 0.38
-	weapon_mesh.material_override = mat
-	camera.add_child(weapon_mesh)
+	mat.albedo_color = color
+	mat.metallic = metallic
+	mat.roughness = 0.42
+	part.material_override = mat
+	parent.add_child(part)
+	return part
 
-	var barrel := MeshInstance3D.new()
-	var barrel_mesh := CylinderMesh.new()
-	barrel_mesh.top_radius = 0.035
-	barrel_mesh.bottom_radius = 0.035
-	barrel_mesh.height = 0.55
-	barrel.mesh = barrel_mesh
-	barrel.rotation_degrees.x = 90
-	barrel.position = Vector3(0.34, -0.23, -1.18)
-	barrel.material_override = mat
-	camera.add_child(barrel)
+func _make_barrel(parent: Node3D, length: float, radius: float, pos: Vector3, color: Color) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius * 1.08
+	mesh.height = length
+	part.mesh = mesh
+	part.position = pos
+	part.rotation_degrees.x = 90
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.metallic = 0.82
+	mat.roughness = 0.28
+	part.material_override = mat
+	parent.add_child(part)
+	return part
 
+func _rebuild_weapon_model() -> void:
+	if not weapon_root:
+		return
+	for child in weapon_root.get_children():
+		child.queue_free()
+	var name: String = WEAPONS[weapon_index].name
+	var dark := Color(0.045, 0.055, 0.06)
+	var metal := Color(0.16, 0.18, 0.18)
+	var polymer := Color(0.075, 0.085, 0.08)
+	var receiver_size := Vector3(0.22, 0.16, 0.48)
+	var barrel_length := 0.62
+	var magazine_size := Vector3(0.12, 0.29, 0.16)
+	if name == "G3" or name == "Barrett M82":
+		receiver_size = Vector3(0.23, 0.18, 0.58)
+		magazine_size = Vector3(0.13, 0.32, 0.17)
+	if name == "MG3":
+		receiver_size = Vector3(0.25, 0.19, 0.62)
+		barrel_length = 0.78
+		magazine_size = Vector3(0.15, 0.16, 0.22)
+	if name == "Minigun":
+		receiver_size = Vector3(0.32, 0.28, 0.48)
+		barrel_length = 0.72
+		magazine_size = Vector3(0.22, 0.24, 0.25)
+	if name == "Glock 17" or name == "Desert Eagle":
+		receiver_size = Vector3(0.16, 0.13, 0.34)
+		barrel_length = 0.36
+		magazine_size = Vector3(0.09, 0.22, 0.11)
+	if name == "Remington 870":
+		receiver_size = Vector3(0.19, 0.17, 0.42)
+		barrel_length = 0.78
+		magazine_size = Vector3(0.12, 0.12, 0.18)
+
+	_make_weapon_part(weapon_root, receiver_size, Vector3(0, 0, -0.05), dark)
+	_make_weapon_part(weapon_root, Vector3(0.17, 0.13, 0.25), Vector3(0, -0.13, 0.25), polymer)
+	_make_weapon_part(weapon_root, Vector3(0.13, 0.24, 0.14), Vector3(0, -0.23, 0.03), dark)
+	_make_weapon_part(weapon_root, magazine_size, Vector3(0, -0.23, -0.12), polymer)
+	_make_barrel(weapon_root, barrel_length, 0.035 if name != "Minigun" else 0.025, Vector3(0, 0.015, -0.53), metal)
+	_make_weapon_part(weapon_root, Vector3(0.24, 0.045, 0.12), Vector3(0, 0.115, -0.03), dark)
+	_make_weapon_part(weapon_root, Vector3(0.07, 0.09, 0.07), Vector3(0, 0.18, -0.04), metal)
+	if name == "MP5" or name == "UMP45" or name == "M4A1" or name == "AUG":
+		_make_weapon_part(weapon_root, Vector3(0.14, 0.12, 0.24), Vector3(0, -0.12, -0.38), polymer)
+	if name == "G3" or name == "AK-47" or name == "M16":
+		_make_weapon_part(weapon_root, Vector3(0.13, 0.13, 0.32), Vector3(0, 0.0, 0.35), polymer)
+	if name == "Minigun":
+		for i in range(6):
+			var angle := TAU * float(i) / 6.0
+			var offset := Vector3(cos(angle) * 0.105, sin(angle) * 0.105, 0)
+			_make_barrel(weapon_root, 0.88, 0.022, Vector3(offset.x, offset.y, -0.78), metal)
+		_make_weapon_part(weapon_root, Vector3(0.34, 0.34, 0.14), Vector3(0, 0, -1.17), dark)
+	else:
+		_make_weapon_part(weapon_root, Vector3(0.045, 0.045, 0.13), Vector3(0, 0.12, -0.43), metal)
+		_make_weapon_part(weapon_root, Vector3(0.07, 0.035, 0.09), Vector3(0, 0.13, -0.58), dark)
 	muzzle_flash = OmniLight3D.new()
-	muzzle_flash.light_color = Color(1.0, 0.55, 0.15)
-	muzzle_flash.light_energy = 2.5
-	muzzle_flash.omni_range = 3.0
-	muzzle_flash.position = Vector3(0.34, -0.23, -1.48)
+	muzzle_flash.light_color = Color(1.0, 0.52, 0.14)
+	muzzle_flash.light_energy = 3.5
+	muzzle_flash.omni_range = 3.5
+	muzzle_flash.position = Vector3(0, 0.015, -barrel_length - 0.55)
 	muzzle_flash.visible = false
-	camera.add_child(muzzle_flash)
+	weapon_root.add_child(muzzle_flash)
 
 func _build_ui() -> void:
 	ui_layer = CanvasLayer.new()
@@ -260,8 +341,12 @@ func _build_ui() -> void:
 
 	fire_button = _button("ATES", Vector2(1080, 545), Vector2(155, 115))
 	fire_button.add_theme_font_size_override("font_size", 27)
-	fire_button.button_down.connect(_fire)
+	fire_button.button_down.connect(_on_trigger_down)
+	fire_button.button_up.connect(_on_trigger_up)
 	hud.add_child(fire_button)
+	ads_button = _button("NISAN AL", Vector2(900, 500), Vector2(155, 65))
+	ads_button.pressed.connect(_toggle_ads)
+	hud.add_child(ads_button)
 	reload_button = _button("SARJOR", Vector2(910, 585), Vector2(145, 65))
 	reload_button.pressed.connect(_reload)
 	hud.add_child(reload_button)
@@ -325,9 +410,25 @@ func _finish_splash() -> void:
 func _select_weapon(index: int) -> void:
 	weapon_index = clampi(index, 0, WEAPONS.size() - 1)
 	ammo = WEAPONS[weapon_index].mag
+	is_reloading = false
+	if reload_timer:
+		reload_timer.stop()
+	_rebuild_weapon_model()
 	_update_hud()
 	if weapon_label:
 		weapon_label.text = WEAPONS[weapon_index].name + "  •  " + WEAPONS[weapon_index].kind
+
+func _on_trigger_down() -> void:
+	trigger_held = true
+	_fire()
+
+func _on_trigger_up() -> void:
+	trigger_held = false
+
+func _toggle_ads() -> void:
+	aiming = not aiming
+	if ads_button:
+		ads_button.text = "NORMAL" if aiming else "NISAN AL"
 
 func _start_range() -> void:
 	in_range = true
@@ -338,6 +439,8 @@ func _start_range() -> void:
 
 func _back_to_menu() -> void:
 	in_range = false
+	trigger_held = false
+	aiming = false
 	hud.visible = false
 	menu_panel.visible = true
 
