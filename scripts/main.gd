@@ -220,6 +220,10 @@ func _apply_environment(index: int) -> void:
 			for i in range(7):
 				_add_box(Vector3(-12 + i * 4, 2.0, -12), Vector3(0.18, 4.0, 0.18), Color(0.28, 0.32, 0.33))
 				_add_box(Vector3(-12 + i * 4, 3.8, -12), Vector3(3.8, 0.15, 0.18), Color(0.22, 0.27, 0.28))
+			for lane in range(6):
+				_add_box(Vector3(-10.0 + lane * 4.0, -0.015, -15), Vector3(0.035, 0.025, 34), Color(0.0, 0.48, 0.52))
+				_add_box(Vector3(-10.0 + lane * 4.0, 4.65, -15), Vector3(0.12, 0.12, 34), Color(0.18, 0.22, 0.23))
+				_add_box(Vector3(-10.0 + lane * 4.0, 4.45, -10), Vector3(1.2, 0.06, 0.3), Color(0.7, 0.86, 0.82))
 			_add_box(Vector3(0, 1.2, -25), Vector3(48, 2.4, 0.5), Color(0.12, 0.15, 0.16))
 		1:
 			env.background_color = Color(0.38, 0.58, 0.76)
@@ -227,6 +231,8 @@ func _apply_environment(index: int) -> void:
 			sun_light.light_energy = 1.15
 			for i in range(12):
 				_add_box(Vector3(-22 + i * 4, 0.45, -20), Vector3(2.0, 0.9, 1.0), Color(0.36, 0.29, 0.18))
+			for cover in range(5):
+				_add_box(Vector3(-16.0 + cover * 8.0, 0.85, -7.0 - float(cover % 2) * 7.0), Vector3(2.8, 1.7, 0.45), Color(0.28, 0.31, 0.23))
 			_add_box(Vector3(0, 0.5, -27), Vector3(50, 1.0, 0.5), Color(0.42, 0.35, 0.22))
 		2:
 			env.background_color = Color(0.12, 0.25, 0.18)
