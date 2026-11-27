@@ -17,7 +17,7 @@ const WEAPONS := [
 	{"name":"Barrett M82", "kind":"KESKIN NISANCI TUFEGI", "mag":10, "rpm":40, "reload":2.5}
 ]
 const ENVIRONMENTS := ["KAPALI POLIGON", "ACIK ARAZI", "ORMAN EGITIM ALANI"]
-const MODES := ["SERBEST ANTRENMAN", "60 SANIYE", "30 MERMI", "HAREKETLI HEDEFLER"]
+const MODES := ["SERBEST ANTRENMAN", "60 SANIYE", "30 MERMI", "HAREKETLI HEDEFLER", "KESKIN NISANCI", "TEPKI ANTRENMANI"]
 
 var camera: Camera3D
 var target_root: Node3D
@@ -79,6 +79,14 @@ var move_left := false
 var move_right := false
 var move_speed := 4.2
 var splash_finished := false
+var joystick_vector := Vector2.ZERO
+var sprinting := false
+var crouching := false
+var best_score := 0
+var best_accuracy := 0.0
+var completed_sessions := 0
+var total_shots := 0
+var total_hits := 0
 
 func _ready() -> void:
 	_load_settings()
@@ -126,11 +134,14 @@ func _move_player(delta: float) -> void:
 	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN) or move_backward: d.y += 1.0
 	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT) or move_left: d.x -= 1.0
 	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT) or move_right: d.x += 1.0
+	d += joystick_vector
+	if d.length_squared() > 1.0: d = d.normalized()
 	if d.length_squared() > 0.0 and camera:
 		d = d.normalized()
 		var f := -camera.global_transform.basis.z
 		var r := camera.global_transform.basis.x
-		var travel := (r * d.x + f * -d.y) * move_speed * delta
+		var current_speed := move_speed * (1.55 if sprinting else 1.0) * (0.58 if crouching else 1.0)
+		var travel := (r * d.x + f * -d.y) * current_speed * delta
 		camera.position.x = clampf(camera.position.x + travel.x, -21.0, 21.0)
 		camera.position.z = clampf(camera.position.z + travel.z, -22.0, 8.0)
 
@@ -453,10 +464,15 @@ func _build_ui() -> void:
 	cross.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hud.add_child(cross)
 
-	_add_hold_button(hud, "▲", Vector2(112, 505), Vector2(64, 58), "forward")
-	_add_hold_button(hud, "▼", Vector2(112, 625), Vector2(64, 58), "back")
-	_add_hold_button(hud, "◀", Vector2(42, 565), Vector2(64, 58), "left")
-	_add_hold_button(hud, "▶", Vector2(182, 565), Vector2(64, 58), "right")
+	var joystick := Control.new()
+	joystick.set_script(load("res://scripts/virtual_joystick.gd"))
+	joystick.position = Vector2(34, 490)
+	joystick.size = Vector2(190, 190)
+	joystick.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_KEEP_SIZE)
+	joystick.position = Vector2(34, -205)
+	joystick.size = Vector2(190, 190)
+	joystick.vector_changed.connect(func(v: Vector2): joystick_vector = v)
+	hud.add_child(joystick)
 	fire_button = _button("ATES", Vector2(1080, 545), Vector2(155, 115))
 	fire_button.add_theme_font_size_override("font_size", 27)
 	fire_button.button_down.connect(_on_trigger_down)
@@ -468,6 +484,14 @@ func _build_ui() -> void:
 	reload_button = _button("SARJOR", Vector2(910, 585), Vector2(145, 65))
 	reload_button.pressed.connect(_reload)
 	hud.add_child(reload_button)
+	var sprint_button := _button("KOS", Vector2(760, 610), Vector2(105, 52))
+	sprint_button.button_down.connect(func(): sprinting = true)
+	sprint_button.button_up.connect(func(): sprinting = false)
+	hud.add_child(sprint_button)
+	var crouch_button := _button("EGIL", Vector2(760, 545), Vector2(105, 52))
+	crouch_button.toggle_mode = true
+	crouch_button.toggled.connect(func(v: bool): crouching = v; if camera: camera.position.y = 1.65 if not v else 1.0)
+	hud.add_child(crouch_button)
 	var pause := _button("DURDUR", Vector2(28, 650), Vector2(120, 48))
 	pause.pressed.connect(_pause_to_menu)
 	hud.add_child(pause)
@@ -606,10 +630,20 @@ func _load_settings() -> void:
 	settings_config.load("user://atis_talimi.cfg")
 	sensitivity = float(settings_config.get_value("controls", "sensitivity", 0.003))
 	volume_db = float(settings_config.get_value("audio", "volume_db", -8.0))
+	best_score = int(settings_config.get_value("records", "best_score", 0))
+	best_accuracy = float(settings_config.get_value("records", "best_accuracy", 0.0))
+	completed_sessions = int(settings_config.get_value("records", "completed_sessions", 0))
+	total_shots = int(settings_config.get_value("records", "total_shots", 0))
+	total_hits = int(settings_config.get_value("records", "total_hits", 0))
 
 func _save_settings() -> void:
 	settings_config.set_value("controls", "sensitivity", sensitivity)
 	settings_config.set_value("audio", "volume_db", volume_db)
+	settings_config.set_value("records", "best_score", best_score)
+	settings_config.set_value("records", "best_accuracy", best_accuracy)
+	settings_config.set_value("records", "completed_sessions", completed_sessions)
+	settings_config.set_value("records", "total_shots", total_shots)
+	settings_config.set_value("records", "total_hits", total_hits)
 	settings_config.save("user://atis_talimi.cfg")
 
 func _show_splash() -> void:
@@ -654,8 +688,10 @@ func _start_range() -> void:
 	is_reloading = false
 	fire_timer = 0.0
 	reload_timer.stop()
-	camera.position = Vector3(0, 1.65, 8)
+	camera.position = Vector3(0, 1.65 if not crouching else 1.0, 8)
 	camera.rotation = Vector3.ZERO
+	joystick_vector = Vector2.ZERO
+	sprinting = false
 	_spawn_targets()
 	_update_hud()
 	status_label.text = "ANTRENMAN BASLADI"
@@ -679,7 +715,13 @@ func _finish_session(reason: String) -> void:
 	result_panel.visible = true
 	var ratio := 0.0
 	if shots > 0: ratio = float(hits) * 100.0 / float(shots)
-	result_label.text = "ANTRENMAN TAMAMLANDI\n" + reason + "\n\nATIS: %d     ISABET: %d\nISABET ORANI: %.1f%%\nPUAN: %d" % [shots, hits, ratio, score]
+	completed_sessions += 1
+	total_shots += shots
+	total_hits += hits
+	best_score = maxi(best_score, score)
+	best_accuracy = maxf(best_accuracy, ratio)
+	_save_settings()
+	result_label.text = "ANTRENMAN TAMAMLANDI\n" + reason + "\n\nATIS: %d     ISABET: %d\nISABET ORANI: %.1f%%\nPUAN: %d\n\nKISISEL REKOR: %d\nEN IYI ISABET: %.1f%%\nTAMAMLANAN ANTRENMAN: %d" % [shots, hits, ratio, score, best_score, best_accuracy, completed_sessions]
 
 func _show_settings() -> void:
 	menu_panel.visible = false
@@ -769,6 +811,12 @@ func _update_timer() -> void:
 		timer_label.text = "KALAN: %02d SN" % int(maxf(0, 60.0 - elapsed))
 	elif mode_index == 2:
 		timer_label.text = "KALAN MERMI: %d" % max(0, 30 - shots)
+	elif mode_index == 3:
+		timer_label.text = "HAREKETLI HEDEF ANTRENMANI"
+	elif mode_index == 4:
+		timer_label.text = "KESKIN NISANCI: %02d:%02d" % [int(elapsed) / 60, int(elapsed) % 60]
+	elif mode_index == 5:
+		timer_label.text = "TEPKI ANTRENMANI: %02d:%02d" % [int(elapsed) / 60, int(elapsed) % 60]
 	else:
 		timer_label.text = "SURE: %02d:%02d" % [int(elapsed) / 60, int(elapsed) % 60]
 
