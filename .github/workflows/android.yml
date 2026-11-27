@@ -52,6 +52,15 @@ jobs:
           export/android/debug_keystore_pass = "android"
           EOF
 
+      - name: Download CC0 3D range and weapon assets
+        run: |
+          mkdir -p assets
+          wget -q --show-progress https://cdn.3dassets.dev/assets/19544/v1/model.glb -O assets/detailed_range.glb
+          wget -q --show-progress https://cdn.3dassets.dev/assets/19433/v1/model.glb -O assets/compact_smg.glb
+          test -s assets/detailed_range.glb
+          test -s assets/compact_smg.glb
+          ls -lh assets/detailed_range.glb assets/compact_smg.glb
+
       - name: Import and validate project
         run: godot --headless --path . --editor --quit
 
