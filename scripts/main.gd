@@ -226,8 +226,6 @@ func _apply_environment(index: int) -> void:
 			var z := -22.0 + float(i / 2) * 5.0
 			var trunk := _make_scenery_mesh(CylinderMesh.new(), Vector3(side * (13.0 + float(i % 3) * 2.0), 1.8, z), Vector3(0.35, 3.6, 0.35), Color(0.22, 0.14, 0.08))
 			var crown := _make_scenery_mesh(ConeMesh.new(), Vector3(side * (13.0 + float(i % 3) * 2.0), 4.1, z), Vector3(2.4, 4.0, 2.4), Color(0.08, 0.25, 0.12))
-			scenery_root.add_child(trunk)
-			scenery_root.add_child(crown)
 	if environment_select and environment_select.selected != environment_index:
 		environment_select.select(environment_index)
 
