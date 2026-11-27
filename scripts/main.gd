@@ -131,6 +131,11 @@ func _process(delta: float) -> void:
 		var p := Vector3(0.34, -0.28, -0.72)
 		if aiming:
 			p = Vector3(0.0, -0.19, -0.52)
+		if is_reloading:
+			p += Vector3(0.0, -0.18, 0.12)
+			weapon_root.rotation.z = lerpf(weapon_root.rotation.z, -0.38, delta * 5.0)
+		else:
+			weapon_root.rotation.z = lerpf(weapon_root.rotation.z, 0.0, delta * 8.0)
 		weapon_root.position = weapon_root.position.lerp(p + Vector3(0, -recoil * 0.035, recoil * 0.06), delta * 12.0)
 		weapon_root.scale = weapon_root.scale.lerp(Vector3.ONE * (0.88 if aiming else 1.0), delta * 10.0)
 
@@ -278,6 +283,7 @@ func _spawn_targets() -> void:
 		t.position = Vector3(-12.5 + float(i) * 5.0, 1.45, -12.0 - float(i % 3) * 5.0)
 		t.set_script(load("res://scripts/target.gd"))
 		t.set("motion_enabled", mode_index == 3 or mode_index == 5 or i % 2 == 1)
+		t.set("target_kind", i % 3)
 		target_root.add_child(t)
 
 func _build_weapon_view() -> void:
