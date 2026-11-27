@@ -64,15 +64,17 @@ var move_right := false
 var move_speed := 4.2
 
 func _ready() -> void:
-	# Android cihazlarda acilis sirasinda siyah ekranda kalmayi onlemek icin
-	# once arayuzu kur, sonra 3D sahneyi ve ses sistemini baslat.
+	# Once gorunur arayuzu baslat; 3D dunyayi ilk kareden sonra kur.
 	_build_ui()
 	_build_audio()
-	_build_world()
-	_select_weapon(0)
 	_show_splash()
+	call_deferred("_initialize_world")
 	set_process(true)
 	set_process_input(true)
+
+func _initialize_world() -> void:
+	_build_world()
+	_select_weapon(weapon_index)
 
 func _process(delta: float) -> void:
 	if in_range:
@@ -110,19 +112,20 @@ func _process(delta: float) -> void:
 			camera.fov = lerpf(camera.fov, 52.0 if aiming else 75.0, delta * 8.0)
 
 func _build_world() -> void:
+	# Android GL Compatibility icin en yalın, guvenli 3D sahne.
 	world_environment = WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.035, 0.055, 0.065)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.42, 0.48, 0.52)
-	env.ambient_light_energy = 0.65
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.ambient_light_color = Color(0.55, 0.6, 0.62)
+	env.ambient_light_energy = 0.8
 	world_environment.environment = env
 	add_child(world_environment)
 
 	sun_light = DirectionalLight3D.new()
-	sun_light.rotation_degrees = Vector3(-48, -25, 0)
-	sun_light.light_energy = 1.15
+	sun_light.rotation_degrees = Vector3(-45, -25, 0)
+	sun_light.light_energy = 1.0
 	add_child(sun_light)
 
 	var floor_body := StaticBody3D.new()
@@ -132,13 +135,13 @@ func _build_world() -> void:
 	floor_mesh.mesh = floor
 	floor_material = StandardMaterial3D.new()
 	floor_material.albedo_color = Color(0.19, 0.22, 0.21)
-	floor_material.roughness = 0.95
+	floor_material.roughness = 1.0
 	floor_mesh.material_override = floor_material
 	floor_body.add_child(floor_mesh)
 	var floor_shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(50, 0.2, 70)
-	floor_shape.shape = box
+	var floor_box := BoxShape3D.new()
+	floor_box.size = Vector3(50, 0.2, 70)
+	floor_shape.shape = floor_box
 	floor_shape.position.y = -0.1
 	floor_body.add_child(floor_shape)
 	add_child(floor_body)
@@ -146,43 +149,18 @@ func _build_world() -> void:
 	_add_wall(Vector3(0, 3, -24), Vector3(50, 6, 0.5))
 	_add_wall(Vector3(-25, 3, 0), Vector3(0.5, 6, 50))
 	_add_wall(Vector3(25, 3, 0), Vector3(0.5, 6, 50))
-	_add_wall(Vector3(0, 5.4, -1.5), Vector3(50, 0.22, 0.35))
-	_add_wall(Vector3(0, 0.65, -22.5), Vector3(50, 1.3, 0.5))
-	# Atis seritleri ve poligon bariyerleri
-	for lane in range(6):
-		var stripe := MeshInstance3D.new()
-		var stripe_mesh := BoxMesh.new()
-		stripe_mesh.size = Vector3(0.055, 0.012, 38.0)
-		stripe.mesh = stripe_mesh
-		stripe.position = Vector3(-15.0 + lane * 6.0, 0.012, -3.0)
-		var stripe_mat := StandardMaterial3D.new()
-		stripe_mat.albedo_color = Color(0.72, 0.68, 0.48, 0.72)
-		stripe_mat.roughness = 1.0
-		stripe.material_override = stripe_mat
-		add_child(stripe)
-	for side in [-1.0, 1.0]:
-		var barrier := MeshInstance3D.new()
-		var barrier_mesh := BoxMesh.new()
-		barrier_mesh.size = Vector3(2.2, 0.85, 0.45)
-		barrier.mesh = barrier_mesh
-		barrier.position = Vector3(side * 11.0, 0.42, 1.0)
-		var barrier_mat := StandardMaterial3D.new()
-		barrier_mat.albedo_color = Color(0.16, 0.2, 0.19)
-		barrier_mat.roughness = 0.9
-		barrier.material_override = barrier_mat
-		add_child(barrier)
 
 	camera = Camera3D.new()
 	camera.position = Vector3(0, 1.65, 8)
-	camera.rotation_degrees = Vector3(0, 0, 0)
 	camera.current = true
+	camera.fov = 75.0
 	add_child(camera)
 
 	target_root = Node3D.new()
 	target_root.name = "Targets"
 	add_child(target_root)
 	for i in range(5):
-		_add_target(Vector3(-8.0 + i * 4.0, 1.5, -15.0 - (i % 2) * 2.0))
+		_add_target(Vector3(-8.0 + i * 4.0, 1.5, -15.0))
 
 	scenery_root = Node3D.new()
 	scenery_root.name = "EnvironmentScenery"
@@ -194,40 +172,20 @@ func _apply_environment(index: int) -> void:
 	environment_index = clampi(index, 0, 2)
 	if not world_environment or not floor_material or not sun_light:
 		return
-	for child in scenery_root.get_children():
-		child.queue_free()
 	var env := world_environment.environment
-	if environment_index == 0:
-		env.background_mode = Environment.BG_COLOR
-		env.background_color = Color(0.035, 0.055, 0.065)
-		env.ambient_light_color = Color(0.42, 0.48, 0.52)
-		env.ambient_light_energy = 0.55
-		floor_material.albedo_color = Color(0.15, 0.18, 0.19)
-		sun_light.light_energy = 0.35
-		_add_scenery_box(Vector3(0, 3.0, -23.5), Vector3(48, 6, 0.35), Color(0.09, 0.12, 0.14))
-		_add_scenery_box(Vector3(-23.5, 3.0, 0), Vector3(0.35, 6, 48), Color(0.09, 0.12, 0.14))
-	elif environment_index == 1:
-		env.background_mode = Environment.BG_COLOR
-		env.background_color = Color(0.35, 0.55, 0.7)
-		env.ambient_light_color = Color(0.72, 0.78, 0.82)
-		env.ambient_light_energy = 0.9
-		floor_material.albedo_color = Color(0.34, 0.31, 0.23)
-		sun_light.light_energy = 1.35
-		for side in [-1.0, 1.0]:
-			_add_scenery_box(Vector3(side * 22.0, 1.5, -10.0), Vector3(5.0, 3.0, 32.0), Color(0.38, 0.34, 0.25))
-			_add_scenery_box(Vector3(side * 16.0, 0.8, -20.0), Vector3(4.0, 1.6, 5.0), Color(0.27, 0.3, 0.25))
-	elif environment_index == 2:
-		env.background_mode = Environment.BG_COLOR
-		env.background_color = Color(0.12, 0.24, 0.18)
-		env.ambient_light_color = Color(0.38, 0.52, 0.39)
-		env.ambient_light_energy = 0.8
-		floor_material.albedo_color = Color(0.13, 0.2, 0.12)
-		sun_light.light_energy = 0.75
-		for i in range(18):
-			var side := -1.0 if i % 2 == 0 else 1.0
-			var z := -22.0 + float(i / 2) * 5.0
-			var trunk := _make_scenery_mesh(CylinderMesh.new(), Vector3(side * (13.0 + float(i % 3) * 2.0), 1.8, z), Vector3(0.35, 3.6, 0.35), Color(0.22, 0.14, 0.08))
-			var crown := _make_scenery_mesh(ConeMesh.new(), Vector3(side * (13.0 + float(i % 3) * 2.0), 4.1, z), Vector3(2.4, 4.0, 2.4), Color(0.08, 0.25, 0.12))
+	match environment_index:
+		0:
+			env.background_color = Color(0.035, 0.055, 0.065)
+			floor_material.albedo_color = Color(0.15, 0.18, 0.19)
+			sun_light.light_energy = 0.45
+		1:
+			env.background_color = Color(0.35, 0.55, 0.7)
+			floor_material.albedo_color = Color(0.34, 0.31, 0.23)
+			sun_light.light_energy = 1.2
+		2:
+			env.background_color = Color(0.12, 0.24, 0.18)
+			floor_material.albedo_color = Color(0.13, 0.2, 0.12)
+			sun_light.light_energy = 0.8
 	if environment_select and environment_select.selected != environment_index:
 		environment_select.select(environment_index)
 
