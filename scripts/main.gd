@@ -51,6 +51,11 @@ var trigger_held := false
 var aiming := false
 var ads_button: Button
 var recoil := 0.0
+var move_forward := false
+var move_backward := false
+var move_left := false
+var move_right := false
+var move_speed := 4.2
 
 func _ready() -> void:
 	_build_world()
@@ -62,6 +67,19 @@ func _ready() -> void:
 	set_process_input(true)
 
 func _process(delta: float) -> void:
+	if in_range:
+		var move_dir := Vector2.ZERO
+		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP) or move_forward: move_dir.y -= 1.0
+		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN) or move_backward: move_dir.y += 1.0
+		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT) or move_left: move_dir.x -= 1.0
+		if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT) or move_right: move_dir.x += 1.0
+		if move_dir.length_squared() > 0.0:
+			move_dir = move_dir.normalized()
+			var forward := -camera.global_transform.basis.z
+			var right := camera.global_transform.basis.x
+			var travel := (right * move_dir.x + forward * -move_dir.y) * move_speed * delta
+			camera.position.x = clampf(camera.position.x + travel.x, -21.0, 21.0)
+			camera.position.z = clampf(camera.position.z + travel.z, -18.0, 8.0)
 	if recoil > 0.0:
 		recoil = move_toward(recoil, 0.0, delta * 5.0)
 		if camera:
@@ -369,6 +387,22 @@ func _build_ui() -> void:
 	crosshair.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hud.add_child(crosshair)
 
+	var move_up := _button("▲", Vector2(112, 505), Vector2(64, 58))
+	move_up.button_down.connect(func(): move_forward = true)
+	move_up.button_up.connect(func(): move_forward = false)
+	hud.add_child(move_up)
+	var move_down := _button("▼", Vector2(112, 625), Vector2(64, 58))
+	move_down.button_down.connect(func(): move_backward = true)
+	move_down.button_up.connect(func(): move_backward = false)
+	hud.add_child(move_down)
+	var move_left_button := _button("◀", Vector2(42, 565), Vector2(64, 58))
+	move_left_button.button_down.connect(func(): move_left = true)
+	move_left_button.button_up.connect(func(): move_left = false)
+	hud.add_child(move_left_button)
+	var move_right_button := _button("▶", Vector2(182, 565), Vector2(64, 58))
+	move_right_button.button_down.connect(func(): move_right = true)
+	move_right_button.button_up.connect(func(): move_right = false)
+	hud.add_child(move_right_button)
 	fire_button = _button("ATES", Vector2(1080, 545), Vector2(155, 115))
 	fire_button.add_theme_font_size_override("font_size", 27)
 	fire_button.button_down.connect(_on_trigger_down)
@@ -467,6 +501,8 @@ func _toggle_ads() -> void:
 
 func _start_range() -> void:
 	in_range = true
+	camera.position = Vector3(0, 1.65, 8)
+	camera.rotation = Vector3.ZERO
 	menu_panel.visible = false
 	hud.visible = true
 	_update_hud()
@@ -476,6 +512,10 @@ func _back_to_menu() -> void:
 	in_range = false
 	trigger_held = false
 	aiming = false
+	move_forward = false
+	move_backward = false
+	move_left = false
+	move_right = false
 	hud.visible = false
 	menu_panel.visible = true
 
@@ -553,7 +593,7 @@ func _play_prototype_shot() -> void:
 	audio_player.stream = stream
 	audio_player.play()
 
-func _input(event: InputEvent) -> void:
+func _unhandled_input(event: InputEvent) -> void:
 	if not in_range:
 		return
 	if event is InputEventScreenTouch:
