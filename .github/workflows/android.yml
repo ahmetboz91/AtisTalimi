@@ -10,16 +10,26 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: barichello/godot-ci:4.4.1
+    env:
+      ANDROID_HOME: /usr/lib/android-sdk
+      ANDROID_SDK_ROOT: /usr/lib/android-sdk
+      JAVA_HOME: /usr/lib/jvm/java-17-openjdk-amd64
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Prepare Android export environment
+      - name: Install Android SDK packages and export templates
         run: |
           apt-get update
           apt-get install -y openjdk-17-jdk unzip wget
-          export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
-          mkdir -p "$HOME/.config/godot" "$HOME/.local/share/godot/export_templates/4.4.1.stable" "$HOME/.android"
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.4.1.stable" "$HOME/.android" "$HOME/.config/godot"
+          SDKMANAGER="$(find /usr/lib/android-sdk -type f -name sdkmanager 2>/dev/null | head -n 1)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager not found in Android SDK image"
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses || true
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "cmdline-tools;latest"
           wget -q https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz -O /tmp/godot-templates.tpz
           unzip -oq /tmp/godot-templates.tpz -d /tmp/godot-templates
           cp /tmp/godot-templates/templates/* "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
@@ -28,7 +38,10 @@ jobs:
           [gd_resource type="EditorSettings" format=3]
           [resource]
           export/android/java_sdk_path = "$JAVA_HOME"
-          export/android/android_sdk_path = "/usr/lib/android-sdk"
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/debug_keystore = "$HOME/.android/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_password = "android"
           EOF
 
       - name: Import and validate project
@@ -39,6 +52,11 @@ jobs:
         run: |
           mkdir -p build
           godot --headless --path . --export-debug "Android" build/AtisTalimi-debug.apk
+
+      - name: Verify APK
+        run: |
+          test -s build/AtisTalimi-debug.apk
+          ls -lh build/AtisTalimi-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
