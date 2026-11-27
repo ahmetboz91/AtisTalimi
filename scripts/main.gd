@@ -40,6 +40,7 @@ var menu_panel: Control
 var hud: Control
 var result_panel: Control
 var settings_panel: Control
+var records_panel: Control
 var weapon_select: OptionButton
 var environment_select: OptionButton
 var mode_select: OptionButton
@@ -61,6 +62,7 @@ var mode_index := 0
 var ammo := 30
 var shots := 0
 var hits := 0
+var misses := 0
 var score := 0
 var reserve := 9999
 var elapsed := 0.0
@@ -108,12 +110,16 @@ func _process(delta: float) -> void:
 			_finish_session("SURE TAMAMLANDI")
 		elif mode_index == 2 and shots >= 30:
 			_finish_session("30 MERMI TAMAMLANDI")
+		elif mode_index == 4 and shots >= 10:
+			_finish_session("10 ATIŞLIK HASSASIYET TESTI")
+		elif mode_index == 5 and elapsed >= 30.0:
+			_finish_session("30 SANIYELIK TEPKI TESTI")
 		_update_timer()
 		_move_player(delta)
 	if recoil > 0.0:
 		recoil = move_toward(recoil, 0.0, delta * 5.0)
 	if camera:
-		camera.position.y = 1.65 - recoil * 0.035
+		camera.position.y = (1.0 if crouching else 1.65) - recoil * 0.035
 		camera.fov = lerpf(camera.fov, 52.0 if aiming else 75.0, delta * 8.0)
 	if fire_timer > 0.0:
 		fire_timer -= delta
@@ -271,7 +277,7 @@ func _spawn_targets() -> void:
 		var t := Node3D.new()
 		t.position = Vector3(-12.5 + float(i) * 5.0, 1.45, -12.0 - float(i % 3) * 5.0)
 		t.set_script(load("res://scripts/target.gd"))
-		t.set("motion_enabled", mode_index == 3 or i % 2 == 1)
+		t.set("motion_enabled", mode_index == 3 or mode_index == 5 or i % 2 == 1)
 		target_root.add_child(t)
 
 func _build_weapon_view() -> void:
@@ -419,6 +425,9 @@ func _build_ui() -> void:
 	var settings := _button("AYARLAR", Vector2(470, 440), Vector2(190, 64))
 	settings.pressed.connect(_show_settings)
 	menu_panel.add_child(settings)
+	var records := _button("KAYITLARIM", Vector2(470, 520), Vector2(190, 58))
+	records.pressed.connect(_show_records)
+	menu_panel.add_child(records)
 	var info := _label("WASD / YON TUSLARI: HAREKET\nBOS EKRANI SURUKLE: BAKIS\nATES: BASILI TUT  •  SARJOR: OTOMATIK", 17, Color(0.68, 0.76, 0.78))
 	info.position = Vector2(470, 165)
 	info.size = Vector2(500, 130)
@@ -515,6 +524,23 @@ func _build_ui() -> void:
 	to_menu.pressed.connect(_return_menu)
 	result_panel.add_child(to_menu)
 
+	records_panel = _panel(Color(0.01, 0.02, 0.025, 0.98))
+	ui_layer.add_child(records_panel)
+	var rh := _label("ANTRENMAN KAYITLARI", 34, Color(0, 0.88, 0.92))
+	rh.position = Vector2(370, 145)
+	rh.size = Vector2(540, 55)
+	rh.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	records_panel.add_child(rh)
+	var record_text := _label("", 23, Color(0.82, 0.9, 0.91))
+	record_text.name = "RecordText"
+	record_text.position = Vector2(350, 245)
+	record_text.size = Vector2(580, 220)
+	record_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	records_panel.add_child(record_text)
+	var records_back := _button("GERI", Vector2(520, 510), Vector2(240, 58))
+	records_back.pressed.connect(func(): records_panel.visible = false; menu_panel.visible = true)
+	records_panel.add_child(records_back)
+
 	settings_panel = _panel(Color(0.01, 0.02, 0.025, 0.98))
 	ui_layer.add_child(settings_panel)
 	var sh := _label("OYUN AYARLARI", 34, Color(0, 0.88, 0.92))
@@ -562,6 +588,7 @@ func _build_ui() -> void:
 	hud.visible = false
 	result_panel.visible = false
 	settings_panel.visible = false
+	records_panel.visible = false
 
 func _panel(color: Color) -> Control:
 	var p := Control.new()
@@ -683,6 +710,7 @@ func _start_range() -> void:
 	ammo = int(WEAPONS[weapon_index]["mag"])
 	shots = 0
 	hits = 0
+	misses = 0
 	score = 0
 	elapsed = 0.0
 	is_reloading = false
@@ -721,7 +749,14 @@ func _finish_session(reason: String) -> void:
 	best_score = maxi(best_score, score)
 	best_accuracy = maxf(best_accuracy, ratio)
 	_save_settings()
-	result_label.text = "ANTRENMAN TAMAMLANDI\n" + reason + "\n\nATIS: %d     ISABET: %d\nISABET ORANI: %.1f%%\nPUAN: %d\n\nKISISEL REKOR: %d\nEN IYI ISABET: %.1f%%\nTAMAMLANAN ANTRENMAN: %d" % [shots, hits, ratio, score, best_score, best_accuracy, completed_sessions]
+	result_label.text = "ANTRENMAN TAMAMLANDI\n" + reason + "\n\nATIS: %d     ISABET: %d     ISKALAMA: %d\nISABET ORANI: %.1f%%\nPUAN: %d\n\nKISISEL REKOR: %d\nEN IYI ISABET: %.1f%%\nTAMAMLANAN ANTRENMAN: %d" % [shots, hits, misses, ratio, score, best_score, best_accuracy, completed_sessions]
+
+func _show_records() -> void:
+	menu_panel.visible = false
+	records_panel.visible = true
+	var record_text := records_panel.get_node_or_null("RecordText") as Label
+	if record_text:
+		record_text.text = "KISISEL EN YUKSEK PUAN: %d\nEN IYI ISABET ORANI: %.1f%%\nTAMAMLANAN ANTRENMAN: %d\nTOPLAM ATIS: %d\nTOPLAM ISABET: %d" % [best_score, best_accuracy, completed_sessions, total_shots, total_hits]
 
 func _show_settings() -> void:
 	menu_panel.visible = false
@@ -770,17 +805,21 @@ func _fire() -> void:
 		if collider and collider.has_method("register_hit"):
 			collider.register_hit()
 			hits += 1
-			score += 100
-			status_label.text = "ISABET! +100"
+			var points := 200 if mode_index == 4 else 100
+			score += points
+			status_label.text = "ISABET! +%d" % points
 			status_label.add_theme_color_override("font_color", Color(0.1, 1, 0.55))
 		else:
+			misses += 1
 			status_label.text = "HEDEF DISI"
 			status_label.add_theme_color_override("font_color", Color(1, 0.75, 0.25))
 	else:
+		misses += 1
 		status_label.text = "HEDEF DISI"
 	fire_timer = 60.0 / float(WEAPONS[weapon_index]["rpm"])
 	_update_hud()
 	if mode_index == 2 and shots >= 30: _finish_session("30 MERMI TAMAMLANDI")
+	elif mode_index == 4 and shots >= 10: _finish_session("10 ATIŞLIK HASSASIYET TESTI")
 	elif ammo == 0: _reload()
 
 func _reload() -> void:
