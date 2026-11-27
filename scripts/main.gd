@@ -444,6 +444,20 @@ func _build_ui() -> void:
 	info.position = Vector2(470, 165)
 	info.size = Vector2(500, 130)
 	menu_panel.add_child(info)
+
+	# High-detail G3 artwork in the weapon selection screen.
+	var g3_bytes := Marshalls.base64_to_raw(FileAccess.get_file_as_string("res://assets/g3_weapon.webp.b64"))
+	var g3_image := Image.new()
+	if g3_image.load_webp_from_buffer(g3_bytes) == OK:
+		var g3_texture := ImageTexture.create_from_image(g3_image)
+		var g3_art := TextureRect.new()
+		g3_art.texture = g3_texture
+		g3_art.position = Vector2(700, 220)
+		g3_art.size = Vector2(520, 260)
+		g3_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		g3_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		g3_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		menu_panel.add_child(g3_art)
 	var foot := _label("© Ahmet BOZ tarafından YZ ile yaratıldı.", 14, Color(0, 0.55, 0.59))
 	foot.position = Vector2(0, 682)
 	foot.size = Vector2(1280, 24)
