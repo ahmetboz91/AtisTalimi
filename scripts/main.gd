@@ -350,9 +350,9 @@ func _rebuild_weapon_model() -> void:
 			var detailed_weapon := packed_weapon.instantiate() as Node3D
 			if detailed_weapon:
 				detailed_weapon.name = "DetailedCompactSMG"
-				detailed_weapon.position = Vector3(0.34, -0.28, -0.72)
-				detailed_weapon.rotation_degrees = Vector3(0, 0, 0)
-				detailed_weapon.scale = Vector3.ONE * 0.72
+                detailed_weapon.position = Vector3.ZERO
+                detailed_weapon.rotation_degrees = Vector3.ZERO
+                detailed_weapon.scale = Vector3.ONE * 0.72
 				weapon_root.add_child(detailed_weapon)
 				muzzle_flash = OmniLight3D.new()
 				muzzle_flash.light_color = Color(1.0, 0.52, 0.14)
