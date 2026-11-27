@@ -214,17 +214,10 @@ func _apply_environment(index: int) -> void:
 		child.queue_free()
 	match environment_index:
 		0:
-			env.background_color = Color(0.035, 0.055, 0.065)
-			floor_material.albedo_color = Color(0.15, 0.18, 0.19)
-			sun_light.light_energy = 0.42
-			for i in range(7):
-				_add_box(Vector3(-12 + i * 4, 2.0, -12), Vector3(0.18, 4.0, 0.18), Color(0.28, 0.32, 0.33))
-				_add_box(Vector3(-12 + i * 4, 3.8, -12), Vector3(3.8, 0.15, 0.18), Color(0.22, 0.27, 0.28))
-			for lane in range(6):
-				_add_box(Vector3(-10.0 + lane * 4.0, -0.015, -15), Vector3(0.035, 0.025, 34), Color(0.0, 0.48, 0.52))
-				_add_box(Vector3(-10.0 + lane * 4.0, 4.65, -15), Vector3(0.12, 0.12, 34), Color(0.18, 0.22, 0.23))
-				_add_box(Vector3(-10.0 + lane * 4.0, 4.45, -10), Vector3(1.2, 0.06, 0.3), Color(0.7, 0.86, 0.82))
-			_add_box(Vector3(0, 1.2, -25), Vector3(48, 2.4, 0.5), Color(0.12, 0.15, 0.16))
+			env.background_color = Color(0.025, 0.035, 0.042)
+			floor_material.albedo_color = Color(0.11, 0.13, 0.14)
+			sun_light.light_energy = 0.5
+			_load_detailed_range()
 		1:
 			env.background_color = Color(0.38, 0.58, 0.76)
 			floor_material.albedo_color = Color(0.36, 0.31, 0.22)
@@ -244,6 +237,22 @@ func _apply_environment(index: int) -> void:
 				_add_tree(Vector3(x, 0, z))
 	if environment_select and environment_select.selected != environment_index:
 		environment_select.select(environment_index)
+
+func _load_detailed_range() -> void:
+	var path := "res://assets/detailed_range.glb"
+	if ResourceLoader.exists(path):
+		var packed := load(path) as PackedScene
+		if packed:
+			var range_scene := packed.instantiate() as Node3D
+			if range_scene:
+				range_scene.name = "DetailedFourLaneRange"
+				range_scene.position = Vector3(0, 0, -12)
+				scenery_root.add_child(range_scene)
+				return
+	# Fallback only if the downloaded CC0 scene is unavailable.
+	for lane in range(4):
+		_add_box(Vector3(-6.0 + lane * 4.0, 2.0, -12), Vector3(0.16, 4.0, 0.16), Color(0.28, 0.32, 0.33))
+		_add_box(Vector3(-6.0 + lane * 4.0, 3.9, -12), Vector3(3.8, 0.14, 0.16), Color(0.22, 0.27, 0.28))
 
 func _add_box(pos: Vector3, size: Vector3, color: Color) -> void:
 	var m := MeshInstance3D.new()
@@ -335,6 +344,24 @@ func _rebuild_weapon_model() -> void:
 	var receiver := Vector3(0.22, 0.16, 0.48)
 	var barrel_len := 0.62
 	var mag := Vector3(0.12, 0.29, 0.16)
+	if n == "MP5" and ResourceLoader.exists("res://assets/compact_smg.glb"):
+		var packed_weapon := load("res://assets/compact_smg.glb") as PackedScene
+		if packed_weapon:
+			var detailed_weapon := packed_weapon.instantiate() as Node3D
+			if detailed_weapon:
+				detailed_weapon.name = "DetailedCompactSMG"
+				detailed_weapon.position = Vector3(0.34, -0.28, -0.72)
+				detailed_weapon.rotation_degrees = Vector3(0, 0, 0)
+				detailed_weapon.scale = Vector3.ONE * 0.72
+				weapon_root.add_child(detailed_weapon)
+				muzzle_flash = OmniLight3D.new()
+				muzzle_flash.light_color = Color(1.0, 0.52, 0.14)
+				muzzle_flash.light_energy = 3.0
+				muzzle_flash.omni_range = 3.0
+				muzzle_flash.position = Vector3(0.0, 0.0, -0.9)
+				muzzle_flash.visible = false
+				weapon_root.add_child(muzzle_flash)
+				return
 	if n in ["G3", "Barrett M82"]:
 		receiver = Vector3(0.23, 0.18, 0.58)
 		mag = Vector3(0.13, 0.32, 0.17)
