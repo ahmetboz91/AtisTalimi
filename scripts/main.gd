@@ -120,6 +120,31 @@ func _build_world() -> void:
 	_add_wall(Vector3(0, 3, -24), Vector3(50, 6, 0.5))
 	_add_wall(Vector3(-25, 3, 0), Vector3(0.5, 6, 50))
 	_add_wall(Vector3(25, 3, 0), Vector3(0.5, 6, 50))
+	_add_wall(Vector3(0, 5.4, -1.5), Vector3(50, 0.22, 0.35))
+	_add_wall(Vector3(0, 0.65, -22.5), Vector3(50, 1.3, 0.5))
+	# Atis seritleri ve poligon bariyerleri
+	for lane in range(6):
+		var stripe := MeshInstance3D.new()
+		var stripe_mesh := BoxMesh.new()
+		stripe_mesh.size = Vector3(0.055, 0.012, 38.0)
+		stripe.mesh = stripe_mesh
+		stripe.position = Vector3(-15.0 + lane * 6.0, 0.012, -3.0)
+		var stripe_mat := StandardMaterial3D.new()
+		stripe_mat.albedo_color = Color(0.72, 0.68, 0.48, 0.72)
+		stripe_mat.roughness = 1.0
+		stripe.material_override = stripe_mat
+		add_child(stripe)
+	for side in [-1.0, 1.0]:
+		var barrier := MeshInstance3D.new()
+		var barrier_mesh := BoxMesh.new()
+		barrier_mesh.size = Vector3(2.2, 0.85, 0.45)
+		barrier.mesh = barrier_mesh
+		barrier.position = Vector3(side * 11.0, 0.42, 1.0)
+		var barrier_mat := StandardMaterial3D.new()
+		barrier_mat.albedo_color = Color(0.16, 0.2, 0.19)
+		barrier_mat.roughness = 0.9
+		barrier.material_override = barrier_mat
+		add_child(barrier)
 
 	camera = Camera3D.new()
 	camera.position = Vector3(0, 1.65, 8)
@@ -305,6 +330,11 @@ func _build_ui() -> void:
 	hint.position = Vector2(60, 370)
 	hint.size = Vector2(650, 80)
 	menu_panel.add_child(hint)
+	var menu_footer := _label("© Ahmet BOZ tarafından YZ ile yaratıldı.", 14, Color(0.0, 0.55, 0.59))
+	menu_footer.position = Vector2(0, 682)
+	menu_footer.size = Vector2(1280, 24)
+	menu_footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	menu_panel.add_child(menu_footer)
 
 	hud = Control.new()
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -353,6 +383,11 @@ func _build_ui() -> void:
 	var back := _button("MENU", Vector2(28, 620), Vector2(120, 55))
 	back.pressed.connect(_back_to_menu)
 	hud.add_child(back)
+	var game_footer := _label("© Ahmet BOZ tarafından YZ ile yaratıldı.", 13, Color(0.0, 0.48, 0.52))
+	game_footer.position = Vector2(430, 690)
+	game_footer.size = Vector2(420, 20)
+	game_footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hud.add_child(game_footer)
 
 	reload_timer = Timer.new()
 	reload_timer.one_shot = true
