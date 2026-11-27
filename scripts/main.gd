@@ -28,6 +28,9 @@ var sun_light: DirectionalLight3D
 var weapon_root: Node3D
 var muzzle_flash: OmniLight3D
 var audio_player: AudioStreamPlayer
+var prototype_shot_stream: AudioStreamWAV
+var settings_config := ConfigFile.new()
+var volume_db := -8.0
 var reload_timer: Timer
 var splash_timer: Timer
 
@@ -78,6 +81,7 @@ var move_speed := 4.2
 var splash_finished := false
 
 func _ready() -> void:
+	_load_settings()
 	_build_ui()
 	_build_audio()
 	_show_splash()
@@ -515,7 +519,7 @@ func _build_ui() -> void:
 	volume_slider.size = Vector2(500, 35)
 	volume_slider.min_value = -30
 	volume_slider.max_value = 0
-	volume_slider.value = -8
+	volume_slider.value = volume_db
 	volume_slider.value_changed.connect(_on_volume_changed)
 	settings_panel.add_child(volume_slider)
 	var close_settings := _button("GERI", Vector2(520, 470), Vector2(240, 58))
@@ -581,8 +585,32 @@ func _set_move(direction: String, value: bool) -> void:
 
 func _build_audio() -> void:
 	audio_player = AudioStreamPlayer.new()
-	audio_player.volume_db = -8
+	audio_player.volume_db = volume_db
 	add_child(audio_player)
+	var rate := 22050
+	var count := 3300
+	var bytes := PackedByteArray()
+	bytes.resize(count * 2)
+	for i in range(count):
+		var t := float(i) / float(count)
+		var envelope := exp(-t * 22.0) * (1.0 - t)
+		var sample := clampf((sin(float(i) * 0.075) * 0.32 + randf_range(-1.0, 1.0) * 0.72) * envelope, -1.0, 1.0)
+		bytes.encode_s16(i * 2, int(sample * 32767.0))
+	prototype_shot_stream = AudioStreamWAV.new()
+	prototype_shot_stream.format = AudioStreamWAV.FORMAT_16_BITS
+	prototype_shot_stream.mix_rate = rate
+	prototype_shot_stream.stereo = false
+	prototype_shot_stream.data = bytes
+
+func _load_settings() -> void:
+	settings_config.load("user://atis_talimi.cfg")
+	sensitivity = float(settings_config.get_value("controls", "sensitivity", 0.003))
+	volume_db = float(settings_config.get_value("audio", "volume_db", -8.0))
+
+func _save_settings() -> void:
+	settings_config.set_value("controls", "sensitivity", sensitivity)
+	settings_config.set_value("audio", "volume_db", volume_db)
+	settings_config.save("user://atis_talimi.cfg")
 
 func _show_splash() -> void:
 	splash_panel.visible = true
@@ -663,9 +691,12 @@ func _hide_settings() -> void:
 
 func _on_sensitivity_changed(value: float) -> void:
 	sensitivity = value
+	_save_settings()
 
 func _on_volume_changed(value: float) -> void:
+	volume_db = value
 	audio_player.volume_db = value
+	_save_settings()
 
 func _toggle_ads() -> void:
 	aiming = not aiming
@@ -742,22 +773,9 @@ func _update_timer() -> void:
 		timer_label.text = "SURE: %02d:%02d" % [int(elapsed) / 60, int(elapsed) % 60]
 
 func _play_prototype_shot() -> void:
-	var rate := 22050
-	var count := 3300
-	var bytes := PackedByteArray()
-	bytes.resize(count * 2)
-	for i in range(count):
-		var t := float(i) / float(count)
-		var envelope := exp(-t * 22.0) * (1.0 - t)
-		var sample := clampf((sin(float(i) * 0.075) * 0.32 + randf_range(-1.0, 1.0) * 0.72) * envelope, -1.0, 1.0)
-		bytes.encode_s16(i * 2, int(sample * 32767.0))
-	var stream := AudioStreamWAV.new()
-	stream.format = AudioStreamWAV.FORMAT_16_BITS
-	stream.mix_rate = rate
-	stream.stereo = false
-	stream.data = bytes
-	audio_player.stream = stream
-	audio_player.play()
+	if prototype_shot_stream:
+		audio_player.stream = prototype_shot_stream
+		audio_player.play()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not session_active: return
